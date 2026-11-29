@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
 MAX_ZOOM = 30
+
+LayerName = Literal["base", "overlay"]
 
 
 class TileCoord(BaseModel):
@@ -41,9 +43,49 @@ class UnpublishRequest(BaseModel):
     reason: str | None = None
 
 
+# ---------------------------------------------------------------- overlay
+
+
+class OverlayPublishRequest(BaseModel):
+    """Publish temporary summaries into the overlay layer."""
+
+    tiles: list[TilePut] = Field(min_length=1)
+    source: str | None = None
+
+
+class OverlayBlankRequest(BaseModel):
+    """Blank coordinates in the overlay layer (query returns 404)."""
+
+    tiles: list[TileCoord] = Field(min_length=1)
+    reason: str | None = None
+
+
+class OverlayRevokeRequest(BaseModel):
+    """Drop overlay overrides so the base layer answers again."""
+
+    tiles: list[TileCoord] = Field(min_length=1)
+    reason: str | None = None
+
+
+class OverlayStateRequest(BaseModel):
+    enabled: bool
+
+
+class OverlayStateResponse(BaseModel):
+    enabled: bool
+    # True when the overlay has at least one live segment, i.e. toggling it on
+    # would affect queries.
+    has_overrides: bool
+
+
+# ---------------------------------------------------------------- merges
+
+
 class MergeRequest(BaseModel):
     first_segment_id: int
     last_segment_id: int
+    # Layer whose segment ids are referenced.  Defaults to the base map layer.
+    layer: LayerName = "base"
     # When true, the merge pauses after the merged file is written and must be
     # finished with POST /merges/{id}/commit. Batches appended meanwhile stay
     # live and keep priority after the swap.
@@ -53,6 +95,7 @@ class MergeRequest(BaseModel):
 class BatchResponse(BaseModel):
     segment_id: int
     segment_file: str
+    layer: str
     puts: int
     dels: int
 
@@ -63,6 +106,7 @@ class TileResponse(BaseModel):
     y: int
     summary: dict[str, Any]
     segment_id: int
+    layer: str  # which layer answered: "base" | "overlay"
     updated_at: str
 
 
@@ -70,6 +114,7 @@ class SegmentInfo(BaseModel):
     id: int
     file: str
     kind: str  # "batch" | "merged"
+    layer: str
     records: int
     puts: int
     dels: int
@@ -80,6 +125,7 @@ class SegmentInfo(BaseModel):
 class MergeInfo(BaseModel):
     id: str
     state: str  # PREPARED | COMMITTED | FAILED
+    layer: str
     first_segment_id: int
     last_segment_id: int
     replaced_segment_ids: list[int]

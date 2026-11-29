@@ -1,7 +1,7 @@
 [project]
 name = "edge-tile-index"
-version = "1.0.0"
-description = "Append-only on-disk index of edge map tile summaries with two-phase segment merges"
+version = "1.1.0"
+description = "Append-only on-disk index of edge map tile summaries with a temporary overlay layer and two-phase segment merges"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
